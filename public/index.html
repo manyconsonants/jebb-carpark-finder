@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>JEBB Carpark Finder</title>
+  <meta name="description" content="Nearest HDB carparks in Jurong East-Bukit Batok GRC with live lot availability." />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>Carpark Finder</h1>
+      <span class="sub">Jurong East–Bukit Batok GRC · live HDB lots</span>
+    </div>
+    <form id="search" class="search" autocomplete="off">
+      <input id="q" type="search" placeholder="Address, place or 6-digit postal code" aria-label="Address or postal code"
+        role="combobox" aria-autocomplete="list" aria-controls="results" aria-expanded="false" enterkeyhint="search" />
+      <button type="submit" class="btn">Search</button>
+      <button type="button" id="locate" class="btn primary" title="Use my current location">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm9 3h-2.07A7 7 0 0 0 13 5.07V3h-2v2.07A7 7 0 0 0 5.07 11H3v2h2.07A7 7 0 0 0 11 18.93V21h2v-2.07A7 7 0 0 0 18.93 13H21v-2Zm-9 6a5 5 0 1 1 0-10 5 5 0 0 1 0 10Z"/></svg>
+        <span>My location</span>
+      </button>
+      <ul id="results" class="results" role="listbox" aria-label="Suggestions" hidden></ul>
+    </form>
+  </header>
+
+  <main class="layout">
+    <div id="map" aria-label="Map of carparks"></div>
+    <aside class="panel">
+      <div class="panel-head">
+        <h2 id="list-title">Nearest carparks</h2>
+        <span id="updated" class="muted"></span>
+      </div>
+      <p id="hint" class="hint">Use <b>My location</b>, search an address, or tap the map to set where you are.</p>
+      <ol id="list" class="list"></ol>
+      <div class="legend">
+        <span><i class="dot ok"></i>Plenty</span>
+        <span><i class="dot low"></i>Few left</span>
+        <span><i class="dot full"></i>Full</span>
+        <span><i class="dot na"></i>No live data</span>
+        <span><i class="dot ok" style="opacity:.35"></i>Faded = reading over 1 h old</span>
+      </div>
+    </aside>
+  </main>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
