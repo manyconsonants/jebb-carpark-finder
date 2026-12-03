@@ -1,5 +1,5 @@
 // HTML for carpark details (desktop popup / phone panel), hover tooltips and list rows.
-import { esc, fmtDist, fmtTime, fmtAge, shortType } from "./lib/format.js";
+import { esc, fmtDist, fmtTime, fmtAge, shortType, isOpenAir } from "./lib/format.js";
 import { haversine } from "./lib/geo.js";
 import { countWords } from "./lib/carparks.js";
 import { state, info } from "./state.js";
@@ -17,6 +17,13 @@ export const navUrl = (cp) =>
 // the missing tag says it.
 export const feeTag = (cp) => (cp.grl ? '<span class="tag grl">Free</span>' : "");
 export const feeWords = (cp) => (cp.grl ? ", free parking" : "");
+
+// Shelter is what matters about a carpark's type: open-air ones get a rain
+// mark everywhere (pins, list, popups); the rest just say "Sheltered".
+export const RAIN = '<span class="rain-mark" aria-hidden="true">🌧️</span>';
+export const shelterText = (cp) => (isOpenAir(cp.type) ? `${RAIN}${esc(shortType(cp.type))}` : "Sheltered");
+export const shelterWords = (cp) => (isOpenAir(cp.type) ? `, ${shortType(cp.type).toLowerCase()}` : ", sheltered");
+const popupType = (cp) => (isOpenAir(cp.type) ? shelterText(cp) : `${esc(shortType(cp.type))}, sheltered`);
 
 export function popupHtml(cp) {
   const { live, a, st, stale } = info(cp);
@@ -40,7 +47,7 @@ export function popupHtml(cp) {
 
   return `<div class="pop">
     <h3 tabindex="-1">${esc(cp.address)}</h3>
-    <p class="pop-sub">${feeTag(cp)}${esc(shortType(cp.type))}${dist ? ` · ${dist} away` : ""}</p>
+    <p class="pop-sub">${feeTag(cp)}${popupType(cp)}${dist ? ` · ${dist} away` : ""}</p>
     ${count}
     ${best}
     ${reading}
@@ -59,13 +66,13 @@ export function tooltipHtml(cp) {
     i.st === "full" ? `<b class="txt-full">Full</b>` :
     `<b class="txt-${i.st}">${w.big}</b> free of ${i.a.total}`;
   const age = i.live?.updated ? ` · <span class="${i.stale ? "txt-stale" : ""}">${i.stale ? "⚠ " : ""}${fmtAge(i.live.updated)}</span>` : "";
-  return `<div class="tip"><div class="tip-addr">${esc(cp.address)}</div><div>${lots}${age}</div>${cp.grl ? `<div>${feeTag(cp)}</div>` : ""}</div>`;
+  return `<div class="tip"><div class="tip-addr">${esc(cp.address)}</div><div>${lots}${age}</div><div class="tip-type">${feeTag(cp)}${shelterText(cp)}</div></div>`;
 }
 
 export function rowHtml(r, isBest, spoken) {
   const { cp, d, live, stale } = r;
   const w = countWords(r);
-  const meta = [d != null ? fmtDist(d) : null, shortType(cp.type), live?.updated ? `<span class="${stale ? "txt-stale" : ""}">${stale ? "⚠ " : ""}${fmtAge(live.updated)}</span>` : null]
+  const meta = [d != null ? fmtDist(d) : null, shelterText(cp), live?.updated ? `<span class="${stale ? "txt-stale" : ""}">${stale ? "⚠ " : ""}${fmtAge(live.updated)}</span>` : null]
     .filter(Boolean)
     .join(" · ");
   return `

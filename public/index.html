@@ -39,6 +39,11 @@
           <button type="button" id="clear" class="link-btn" hidden>Clear</button>
         </div>
       </div>
+      <div id="shelter-filter" class="seg" role="group" aria-label="Show carparks">
+        <button type="button" data-shelter="all" aria-pressed="true">All</button>
+        <button type="button" data-shelter="sheltered" aria-pressed="false">Sheltered</button>
+        <button type="button" data-shelter="open" aria-pressed="false"><span aria-hidden="true">🌧️ </span>Open-air</button>
+      </div>
       <p id="summary" class="sr-only" aria-live="polite"></p>
       <div id="notes" class="notes" aria-live="polite"></div>
 
@@ -74,6 +79,7 @@
         <span><i class="pin st-na" aria-hidden="true">–</i>No live count</span>
         <span><i class="pin st-ok stale" aria-hidden="true">42</i>Reading over 1 h old</span>
         <span><i class="pin st-ok grl" aria-hidden="true">42</i>Free parking (inside the GRC)</span>
+        <span><i class="pin st-ok open" aria-hidden="true">42<b class="rain">🌧️</b></i>Open-air, not sheltered</span>
       </div>
     </aside>
   </main>

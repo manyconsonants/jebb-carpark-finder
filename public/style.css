@@ -33,6 +33,8 @@
 
   --shadow: 0 2px 12px rgba(10, 20, 30, 0.10);
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Colour emoji first, so 🌧️ never falls back to a one-colour text glyph. */
+  --emoji-font: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", var(--font);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -350,6 +352,34 @@ body.toast-open .panel { padding-bottom: 104px; } /* keep the last Go clear of t
 .pin-wrap .pin.grl.tucked:not(.selected):not(.best) { box-shadow: 0 0 0 2px var(--grl-fill); }
 /* Key pins are static; the badge needs a positioned parent and room to stick out. */
 .legend .pin.grl, .map-key-panel .pin.grl { position: relative; margin: 6px 6px 0 0; }
+/* Open-air (not sheltered): a rain badge on the top-left corner. Hidden on
+   dots, like the ✓; the filter above the list still narrows them. */
+.pin .rain {
+  position: absolute; top: -9px; left: -9px;
+  width: 17px; height: 17px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--surface); border: 1.5px solid var(--pin-ring);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  color: var(--text); font: 400 11px/1 var(--emoji-font); pointer-events: none;
+}
+.zoomed-out .pin-wrap .pin:not(.near):not(.selected) .rain,
+.pin-wrap .pin.tucked:not(.selected) .rain { display: none; }
+.legend .pin.open, .map-key-panel .pin.open { position: relative; margin: 6px 0 0 6px; }
+
+/* All / Sheltered / Open-air */
+.seg { display: inline-flex; flex: none; align-self: flex-start; border: 1px solid var(--field-border); border-radius: 10px; overflow: hidden; }
+.seg[hidden] { display: none; }
+.seg button {
+  min-height: 40px; padding: 6px 14px;
+  background: var(--surface); color: var(--text);
+  border: 0; border-left: 1px solid var(--field-border);
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.seg button:first-child { border-left: 0; }
+.seg button:hover { background: var(--surface-2); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+.seg button:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.rain-mark { margin-right: 3px; font-family: var(--emoji-font); }
 
 .you-marker {
   width: 18px; height: 18px; border-radius: 50%;

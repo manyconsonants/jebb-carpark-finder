@@ -2,6 +2,7 @@
 // Phones show carpark details in the panel instead (see showDetail in list.js).
 import { $, state, info, canHover, darkQuery, reduceMotion, isPhone, css } from "./state.js";
 import { popupHtml, tooltipHtml } from "./templates.js";
+import { isOpenAir, matchesShelter } from "./lib/format.js";
 import { setActive, showDetail, renderDetail, closeDetail } from "./list.js";
 
 export const map = L.map("map", {
@@ -166,7 +167,7 @@ const ALL_PINS_ZOOM = 14;
 function pinClass(cp) {
   const { st, stale } = info(cp);
   const { nearIds, bestId, activeId } = state;
-  return `pin st-${st}${stale ? " stale" : ""}${cp.grl ? " grl" : ""}${nearIds.has(cp.id) ? " near" : ""}${bestId === cp.id ? " best" : ""}${activeId === cp.id ? " selected" : ""}`;
+  return `pin st-${st}${stale ? " stale" : ""}${cp.grl ? " grl" : ""}${isOpenAir(cp.type) ? " open" : ""}${nearIds.has(cp.id) ? " near" : ""}${bestId === cp.id ? " best" : ""}${activeId === cp.id ? " selected" : ""}`;
 }
 function pinText(cp) {
   const { a, st } = info(cp);
@@ -182,7 +183,9 @@ function visibleCarparks() {
   const bounds = map.getBounds().pad(0.2);
   const wide = map.getZoom() < ALL_PINS_ZOOM;
   return state.carparks.filter((cp) => {
-    if (cp.id === state.activeId || cp.id === state.bestId || state.nearIds.has(cp.id)) return true;
+    if (cp.id === state.activeId) return true;
+    if (!matchesShelter(cp, state.shelter)) return false;
+    if (cp.id === state.bestId || state.nearIds.has(cp.id)) return true;
     if (wide && !cp.grl) return false;
     return bounds.contains([cp.lat, cp.lng]);
   });
@@ -216,6 +219,8 @@ function syncMarkers() {
     if (pin) {
       pin.className = pinClass(cp);
       pin.textContent = pinText(cp);
+      // Open-air: a rain badge on the top-left corner (Free ✓ takes the top-right).
+      if (isOpenAir(cp.type)) pin.insertAdjacentHTML("beforeend", '<b class="rain">🌧️</b>');
     }
     m.setZIndexOffset(zFor(cp.id));
     if (m.getTooltip()?.isOpen()) m.getTooltip().update();
