@@ -12,16 +12,21 @@ Each carpark's popup shows when its live reading was taken. Readings more than 1
 
 ## Deploy
 
-Every push to `main` deploys `public/` to GitHub Pages (`.github/workflows/pages.yml`). On the 1st of each month the workflow also re-runs `build-data`, so new or changed HDB carparks are picked up. You can trigger that refresh any time from the repo's Actions tab ("Run workflow").
+Every push to `main` deploys `public/` to GitHub Pages (`.github/workflows/pages.yml`). Every deploy runs `npm test` first. On the 1st of each month the workflow also re-runs `build-data`, so new or changed HDB carparks are picked up; if the data changed (and the tests pass) it commits the new files to `main` before deploying, so the repo always matches the live site. You can trigger that refresh any time from the repo's Actions tab ("Run workflow"). If `main` is branch-protected, allow GitHub Actions to push to it, or the commit step will fail.
 
 ## Run locally
 
 ```
 npm run build-data   # one-off: fetch boundary + carpark info, filter to the GRC
 npm start            # http://localhost:5173
+npm test             # unit tests + data checks (node:test)
 ```
 
-No dependencies beyond Node 18+. Geolocation needs `localhost` or HTTPS.
+No dependencies beyond Node 20+. Geolocation needs `localhost` or HTTPS.
+
+## Code layout
+
+The browser app is plain ES modules under `public/js/` (no build step). `main.js` boots it; `map.js`, `list.js`, `location.js`, `search.js` and `live.js` each own one part of the UI, sharing state through `state.js`. Pure logic (geometry, formatting, carpark status and ranking) lives in `public/js/lib/`, is shared with `scripts/build-data.mjs`, and is what `test/` covers.
 
 ## Data sources
 

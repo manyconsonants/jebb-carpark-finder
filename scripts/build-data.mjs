@@ -7,8 +7,9 @@
 //
 // Run with: npm run build-data   (re-run if boundaries or carparks change)
 
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { svy21ToLatLng } from "./svy21.mjs";
+import { inGeometry } from "../public/js/lib/geo.js";
 
 const GRC_NAME = "JURONG EAST-BUKIT BATOK GRC";
 const BOUNDARY_DATASET = "d_7ddf956dfc1c59080bf95bba1c58a5d2"; // Electoral Boundary 2025 (GeoJSON)
@@ -55,25 +56,6 @@ async function fetchCarparks() {
   return records;
 }
 
-// Ray-casting point-in-polygon. `rings` = [outer, ...holes], coords are [lng, lat].
-function inRing([x, y], ring) {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i];
-    const [xj, yj] = ring[j];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
-function inPolygon(pt, rings) {
-  return inRing(pt, rings[0]) && !rings.slice(1).some((h) => inRing(pt, h));
-}
-function inGeometry(pt, geom) {
-  if (geom.type === "Polygon") return inPolygon(pt, geom.coordinates);
-  if (geom.type === "MultiPolygon") return geom.coordinates.some((p) => inPolygon(pt, p));
-  throw new Error("Unsupported geometry " + geom.type);
-}
-
 const titleCase = (s) =>
   s.toLowerCase().replace(/\b([a-z])/g, (c) => c.toUpperCase()).replace(/\bBlk\b/g, "Blk");
 
@@ -106,13 +88,19 @@ console.log(`Inside ${GRC_NAME}: ${carparks.length}`);
 // Guard against a bad download wiping the deployed data (currently ~117).
 if (carparks.length < 50) throw new Error(`Only ${carparks.length} carparks found; not overwriting data files`);
 
-await mkdir(OUT_DIR, { recursive: true });
-await writeFile(
-  new URL("carparks.json", OUT_DIR),
-  JSON.stringify({ grc: GRC_NAME, generatedAt: new Date().toISOString(), carparks }, null, 1)
-);
-await writeFile(
-  new URL("grc.geojson", OUT_DIR),
-  JSON.stringify({ type: "FeatureCollection", features: [grc] })
-);
-console.log("Wrote public/data/carparks.json and public/data/grc.geojson");
+// Leave the files alone when nothing changed, so generatedAt means "last
+// changed" and the monthly refresh only commits real changes.
+const grcJson = JSON.stringify({ type: "FeatureCollection", features: [grc] });
+const previous = await readFile(new URL("carparks.json", OUT_DIR), "utf8").then(JSON.parse).catch(() => null);
+const previousGrc = await readFile(new URL("grc.geojson", OUT_DIR), "utf8").catch(() => null);
+if (JSON.stringify(previous?.carparks) === JSON.stringify(carparks) && previousGrc === grcJson) {
+  console.log(`No changes since ${previous.generatedAt}; data files left as they are`);
+} else {
+  await mkdir(OUT_DIR, { recursive: true });
+  await writeFile(
+    new URL("carparks.json", OUT_DIR),
+    JSON.stringify({ grc: GRC_NAME, generatedAt: new Date().toISOString(), carparks }, null, 1)
+  );
+  await writeFile(new URL("grc.geojson", OUT_DIR), grcJson);
+  console.log("Wrote public/data/carparks.json and public/data/grc.geojson");
+}

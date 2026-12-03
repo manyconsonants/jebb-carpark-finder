@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # the monthly refresh commits updated data back to the repo
   pages: write
   id-token: write
 
@@ -30,10 +30,32 @@ jobs:
           node-version: 22
 
       # Rebuild carparks.json / grc.geojson from data.gov.sg on the monthly run
-      # (or a manual run). If data.gov.sg is down, the committed files are kept.
+      # (or a manual run). build-data leaves the files untouched when nothing
+      # changed. If data.gov.sg is down, the committed files are kept.
       - name: Refresh carpark data
         if: github.event_name != 'push'
         run: npm run build-data || echo "::warning::build-data failed; deploying committed data"
+
+      # Unit tests, plus checks that every carpark is inside the GRC. A bad
+      # refresh fails here, before it is committed or deployed.
+      - name: Test
+        run: npm test
+
+      # Commit refreshed data, so the repo always matches the live site and
+      # ordinary pushes keep deploying current data. (Pushes made with
+      # GITHUB_TOKEN don't start another run; this run deploys it below.)
+      - name: Commit refreshed data
+        if: github.event_name != 'push'
+        run: |
+          if git diff --quiet -- public/data; then
+            echo "Carpark data unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898319+github-actions[bot]@users.noreply.github.com"
+          git add public/data
+          git commit -m "Refresh carpark data from data.gov.sg"
+          git push
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
