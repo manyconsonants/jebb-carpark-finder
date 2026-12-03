@@ -1,9 +1,9 @@
 // The side panel: nearest-carpark list, phone detail view and screen-reader summary.
-import { $, state, info, spokenStatus, reduceMotion, usingKeyboard, focusTitle } from "./state.js";
+import { $, state, info, spokenStatus, reduceMotion, usingKeyboard, focusTitle, setShelter } from "./state.js";
 import { haversine } from "./lib/geo.js";
-import { spokenDist } from "./lib/format.js";
+import { spokenDist, matchesShelter } from "./lib/format.js";
 import { nearestRows } from "./lib/carparks.js";
-import { popupHtml, rowHtml, feeWords } from "./templates.js";
+import { popupHtml, rowHtml, feeWords, shelterWords } from "./templates.js";
 import { map, drawCarparks, drawPinStates, frameCarpark, openCarpark, saveView } from "./map.js";
 
 export function setActive(id) {
@@ -17,8 +17,11 @@ export function setActive(id) {
   drawPinStates();
 }
 
+// Carparks that pass the All / Sheltered / Open-air filter.
+const shown = () => state.carparks.filter((cp) => matchesShelter(cp, state.shelter));
+
 export function rankedFromYou() {
-  return state.carparks
+  return shown()
     .map((cp) => ({ cp, d: haversine(state.you, cp), ...info(cp) }))
     .sort((x, y) => x.d - y.d);
 }
@@ -26,7 +29,7 @@ export function rankedFromYou() {
 // "Show all" lists every carpark within this distance (there are ~2,200
 // island-wide, far too many for one list).
 const ALL_WITHIN_M = 2000;
-const grlCarparks = () => state.carparks.filter((cp) => cp.grl);
+const grlCarparks = () => shown().filter((cp) => cp.grl);
 
 function computeRows() {
   const { you, showAll, showFull } = state;
@@ -44,7 +47,7 @@ function computeRows() {
 
 function rowLabel(r, isBest) {
   const { cp, d } = r;
-  return `${cp.address}${isBest ? ", best bet" : ""}${feeWords(cp)}, ${spokenStatus(cp)}${d != null ? `, ${spokenDist(d)} away` : ""}. Show details`;
+  return `${cp.address}${isBest ? ", best bet" : ""}${feeWords(cp)}${shelterWords(cp)}, ${spokenStatus(cp)}${d != null ? `, ${spokenDist(d)} away` : ""}. Show details`;
 }
 
 export function renderList() {
@@ -64,6 +67,8 @@ export function renderList() {
   document.body.classList.toggle("at-start", !inList && !detailId);
   $("start").hidden = inList || !!detailId;
   $("detail").hidden = !detailId;
+  $("shelter-filter").hidden = !!detailId;
+  $("shelter-filter").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.shelter === state.shelter)));
   list.hidden = !inList || !!detailId;
   $("list-more").hidden = !!detailId;
   $("list-foot").hidden = !you || !!detailId;
@@ -148,6 +153,16 @@ export function closeDetail({ restore = true } = {}) {
   $("list").querySelector(`li[data-id="${CSS.escape(id)}"] .row-main`)?.focus({ preventScroll: true });
 }
 $("detail-back").addEventListener("click", () => closeDetail());
+
+// All / Sheltered / Open-air: narrows both the list and the map pins.
+$("shelter-filter").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-shelter]");
+  if (!b || b.dataset.shelter === state.shelter) return;
+  setShelter(b.dataset.shelter);
+  renderList();
+  drawCarparks();
+  announce();
+});
 
 // The list counts as busy for a moment after a touch or click inside it, so
 // timed refreshes don't reshuffle it under someone's finger.

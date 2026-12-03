@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { esc, fmtDist, spokenDist, fmtAge, shortType } from "../public/js/lib/format.js";
+import { esc, fmtDist, spokenDist, fmtAge, shortType, isOpenAir, matchesShelter } from "../public/js/lib/format.js";
 
 test("esc escapes HTML special characters", () => {
   assert.equal(esc(`<a href="x">Tom & Jerry's</a>`), "&lt;a href=&quot;x&quot;&gt;Tom &amp; Jerry&#39;s&lt;/a&gt;");
@@ -28,4 +28,18 @@ test("shortType uses everyday words", () => {
   assert.equal(shortType("Basement Car Park"), "Basement");
   assert.equal(shortType("Surface Car Park"), "Open-air");
   assert.equal(shortType("Covered Car Park"), "Covered");
+  assert.equal(shortType("Surface/Multi-Storey Car Park"), "Partly open-air");
+  assert.equal(shortType("Mechanised And Surface Car Park"), "Partly open-air");
+});
+
+test("isOpenAir: any surface lots mean you may park unsheltered", () => {
+  for (const t of ["Surface Car Park", "Surface/Multi-Storey Car Park", "Mechanised And Surface Car Park"]) assert.ok(isOpenAir(t), t);
+  for (const t of ["Multi-Storey Car Park", "Basement Car Park", "Covered Car Park", "Mechanised Car Park"]) assert.ok(!isOpenAir(t), t);
+});
+
+test("matchesShelter keeps open-air or sheltered carparks; 'all' keeps both", () => {
+  const open = { type: "Surface Car Park" }, msc = { type: "Multi-Storey Car Park" };
+  assert.deepEqual([open, msc].filter((c) => matchesShelter(c, "open")), [open]);
+  assert.deepEqual([open, msc].filter((c) => matchesShelter(c, "sheltered")), [msc]);
+  assert.deepEqual([open, msc].filter((c) => matchesShelter(c, "all")), [open, msc]);
 });

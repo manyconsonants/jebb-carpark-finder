@@ -18,9 +18,19 @@ export function fmtAge(d, now = Date.now()) {
   return `${Math.floor(h / 24)} days ago`;
 }
 
+// Open-air means some of the lots are surface lots, so you may park in the
+// rain or sun ("Surface/Multi-Storey" counts). Basement, covered, mechanised
+// and multi-storey carparks are sheltered.
+export const isOpenAir = (t) => /surface/i.test(String(t));
+
+// Which carparks a shelter filter keeps: "all", "sheltered" or "open".
+export const matchesShelter = (cp, filter) =>
+  filter === "open" ? isOpenAir(cp.type) : filter === "sheltered" ? !isOpenAir(cp.type) : true;
+
 // HDB's "Multi-Storey Car Park" etc., in the words people use.
 export function shortType(t) {
   const s = String(t).toLowerCase();
+  if (s.includes("surface") && (s.includes("multi") || s.includes("mechanised"))) return "Partly open-air";
   if (s.includes("multi")) return "Multi-storey";
   if (s.includes("basement")) return "Basement";
   if (s.includes("surface")) return "Open-air";

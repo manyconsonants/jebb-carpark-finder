@@ -10,6 +10,18 @@ export const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)"
 export const isPhone = () => phoneQuery.matches;
 export const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
+// The shelter filter is remembered on this device (a driver who wants cover
+// usually always does).
+const SHELTER_KEY = "shelterFilter";
+const SHELTERS = ["all", "sheltered", "open"];
+function loadShelter() {
+  try { const v = localStorage.getItem(SHELTER_KEY); return SHELTERS.includes(v) ? v : "all"; } catch { return "all"; }
+}
+export function setShelter(v) {
+  state.shelter = SHELTERS.includes(v) ? v : "all";
+  try { localStorage.setItem(SHELTER_KEY, state.shelter); } catch { /* storage blocked */ }
+}
+
 export const state = {
   carparks: [],
   byId: new Map(),
@@ -22,6 +34,7 @@ export const state = {
   locVersion: 0, // bumped on every location change, so slow searches can tell they're out of date
   showFull: false, // include full carparks in the nearest list
   showAll: false, // list every carpark (keyboard / screen-reader path to all markers)
+  shelter: loadShelter(), // "all" | "sheltered" | "open": which carparks the list and map show
   nearIds: new Set(), // carparks currently in the nearest list
   bestId: null, // nearest with plenty of space and a fresh reading
   activeId: null, // carpark whose popup or detail is open
