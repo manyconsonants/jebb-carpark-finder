@@ -15,16 +15,23 @@ test("boundary is the Jurong East-Bukit Batok GRC", () => {
   assert.ok(["Polygon", "MultiPolygon"].includes(geom.type));
 });
 
-test("a plausible number of carparks, with unique ids", () => {
-  assert.ok(data.carparks.length >= 50, `only ${data.carparks.length}`);
+test("a plausible island-wide number of carparks, with unique ids", () => {
+  assert.ok(data.carparks.length >= 1500, `only ${data.carparks.length}`);
   const ids = data.carparks.map((c) => c.id);
   assert.equal(new Set(ids).size, ids.length);
 });
 
-test("every carpark has an address and sits inside the GRC", () => {
+test("every carpark has an id, address and coordinates in Singapore", () => {
   for (const c of data.carparks) {
     assert.ok(c.id && c.address, JSON.stringify(c));
-    assert.ok(Number.isFinite(c.lat) && Number.isFinite(c.lng), c.id);
-    assert.ok(inGeometry([c.lng, c.lat], geom), `${c.id} is outside the GRC`);
+    assert.ok(c.lat > 1.15 && c.lat < 1.48 && c.lng > 103.59 && c.lng < 104.1, `${c.id} is outside Singapore`);
   }
+});
+
+test("free for GRLs means exactly: inside the GRC", () => {
+  for (const c of data.carparks) {
+    assert.equal(c.grl, inGeometry([c.lng, c.lat], geom), `${c.id} grl flag is wrong`);
+  }
+  const free = data.carparks.filter((c) => c.grl).length;
+  assert.ok(free >= 50, `only ${free} GRL-free carparks`);
 });

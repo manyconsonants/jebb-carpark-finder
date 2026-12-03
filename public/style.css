@@ -20,8 +20,8 @@
   --best-tint: #e9f1fa;
   --best-edge: #b9d1ec;
   --boundary: #7a3db8;
-  --mask: #1d2b3a;
-  --mask-opacity: 0.16;
+  --zone-opacity: 0.06;
+  --grl-fill: #7a3db8;  --grl-ink: #ffffff;
   --toast-bg: #141a20;
   --toast-fg: #ffffff;
   --toast-edge: #141a20;
@@ -53,8 +53,8 @@
     --best-tint: #1b2a3a;
     --best-edge: #2f4c6e;
     --boundary: #c08af5;
-    --mask: #000000;
-    --mask-opacity: 0.42;
+    --zone-opacity: 0.08;
+    --grl-fill: #c08af5;  --grl-ink: #1a0f26;
     --toast-bg: #232b34;
     --toast-fg: #e9edf1;
     --toast-edge: #3a4550;
@@ -175,7 +175,6 @@ body.at-start #locate { display: none; }
 .results li[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); }
 .results .s-label { font-weight: 500; }
 .results .s-detail { color: var(--muted); font-size: 14px; }
-.results .s-outside { color: var(--low-text); font-size: 13px; font-weight: 600; }
 .results .s-tell { color: var(--muted); font-weight: 400; }
 .results .s-status { color: var(--muted); cursor: default; }
 .results mark { background: none; color: inherit; font-weight: 700; }
@@ -263,6 +262,8 @@ body.toast-open .panel { padding-bottom: 104px; } /* keep the last Go clear of t
   background: var(--accent); color: var(--accent-text);
   font-size: 13px; font-weight: 700;
 }
+/* Free for Grassroots Leaders: words, not just colour. Paid carparks have no tag. */
+.tag.grl { background: var(--grl-fill); color: var(--grl-ink); }
 .row-count { text-align: right; min-width: 54px; font-variant-numeric: tabular-nums; }
 .row-count b { display: block; font-size: 24px; line-height: 1.05; }
 .row-count small { display: block; font-size: 13px; color: var(--muted); }
@@ -283,7 +284,7 @@ body.toast-open .panel { padding-bottom: 104px; } /* keep the last Go clear of t
 
 .list-foot { font-size: 13px; }
 
-/* Lasting messages: outside the GRC, live counts down, offline, location blocked */
+/* Lasting messages: live counts down, offline, location blocked */
 .notes { display: grid; gap: 8px; }
 .notes:empty { display: none; }
 .note {
@@ -334,6 +335,21 @@ body.toast-open .panel { padding-bottom: 104px; } /* keep the last Go clear of t
 /* Zoomed out, or overlapping a more useful pin: shrink to a dot so numbers never hide each other. */
 .zoomed-out .pin-wrap .pin:not(.near):not(.selected),
 .pin-wrap .pin.tucked:not(.selected) { min-width: 14px; height: 14px; padding: 0; font-size: 0; border-width: 2px; }
+/* Free parking: a check badge on the pin's corner (shape, not just colour).
+   Dots are too small for a badge, so they get a ring in the badge colour. */
+.pin.grl::before {
+  content: "✓"; position: absolute; top: -8px; right: -8px;
+  width: 15px; height: 15px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--grl-fill); color: var(--grl-ink); border: 1.5px solid var(--pin-ring);
+  font: 800 10px/1 var(--font);
+}
+.zoomed-out .pin-wrap .pin.grl:not(.near):not(.selected)::before,
+.pin-wrap .pin.grl.tucked:not(.selected)::before { display: none; }
+.zoomed-out .pin-wrap .pin.grl:not(.near):not(.selected):not(.best),
+.pin-wrap .pin.grl.tucked:not(.selected):not(.best) { box-shadow: 0 0 0 2px var(--grl-fill); }
+/* Key pins are static; the badge needs a positioned parent and room to stick out. */
+.legend .pin.grl, .map-key-panel .pin.grl { position: relative; margin: 6px 6px 0 0; }
 
 .you-marker {
   width: 18px; height: 18px; border-radius: 50%;
@@ -403,7 +419,6 @@ body.toast-open .panel { padding-bottom: 104px; } /* keep the last Go clear of t
 /* "Set my location here" prompt after tapping the map */
 .pin-popup .leaflet-popup-content { min-width: 0; margin: 8px; }
 .pin-prompt { display: grid; gap: 6px; }
-.pin-warn { color: var(--low-text); font-size: 14px; font-weight: 600; margin: 0 !important; }
 .pin-btn {
   display: block; min-height: 44px; padding: 10px 16px;
   border: 0; border-radius: 10px;

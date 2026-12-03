@@ -13,13 +13,18 @@ export const NAV_ICON =
 export const navUrl = (cp) =>
   `https://www.google.com/maps/dir/?api=1&destination=${cp.lat},${cp.lng}&travelmode=driving`;
 
+// Free for Grassroots Leaders (HDB inside the GRC). Paid carparks get no tag:
+// the missing tag says it.
+export const feeTag = (cp) => (cp.grl ? '<span class="tag grl">Free</span>' : "");
+export const feeWords = (cp) => (cp.grl ? ", free parking" : "");
+
 export function popupHtml(cp) {
   const { live, a, st, stale } = info(cp);
   const dist = state.you ? fmtDist(haversine(state.you, cp)) : null;
 
   let count;
   if (st === "pending") count = `<p class="pop-count st-na"><b>Loading live count…</b></p>`;
-  else if (st === "na") count = `<p class="pop-count st-na"><b>No live count</b></p><p class="pop-note">HDB doesn't report this carpark's lots. You can still park here free.</p>`;
+  else if (st === "na") count = `<p class="pop-count st-na"><b>No live count</b></p><p class="pop-note">HDB doesn't report this carpark's lots.${cp.grl ? " You can still park here free." : ""}</p>`;
   else if (st === "full") count = `<p class="pop-count st-full"><b>Full</b> <span>0 of ${a.total} car lots free</span></p>`;
   else count = `<p class="pop-count st-${st}"><b>${a.avail}</b> <span>car ${a.avail === 1 ? "lot" : "lots"} free of ${a.total}</span></p>`;
 
@@ -35,7 +40,7 @@ export function popupHtml(cp) {
 
   return `<div class="pop">
     <h3 tabindex="-1">${esc(cp.address)}</h3>
-    <p class="pop-sub">${esc(shortType(cp.type))}${dist ? ` · ${dist} away` : ""}</p>
+    <p class="pop-sub">${feeTag(cp)}${esc(shortType(cp.type))}${dist ? ` · ${dist} away` : ""}</p>
     ${count}
     ${best}
     ${reading}
@@ -54,7 +59,7 @@ export function tooltipHtml(cp) {
     i.st === "full" ? `<b class="txt-full">Full</b>` :
     `<b class="txt-${i.st}">${w.big}</b> free of ${i.a.total}`;
   const age = i.live?.updated ? ` · <span class="${i.stale ? "txt-stale" : ""}">${i.stale ? "⚠ " : ""}${fmtAge(i.live.updated)}</span>` : "";
-  return `<div class="tip"><div class="tip-addr">${esc(cp.address)}</div><div>${lots}${age}</div></div>`;
+  return `<div class="tip"><div class="tip-addr">${esc(cp.address)}</div><div>${lots}${age}</div>${cp.grl ? `<div>${feeTag(cp)}</div>` : ""}</div>`;
 }
 
 export function rowHtml(r, isBest, spoken) {
@@ -66,7 +71,7 @@ export function rowHtml(r, isBest, spoken) {
   return `
     <button type="button" class="row-main" aria-label="${esc(spoken)}">
       <span class="row-addr">${esc(cp.address)}</span>
-      <span class="row-meta">${isBest ? '<span class="tag">Best bet</span>' : ""}${meta}</span>
+      <span class="row-meta">${isBest ? '<span class="tag">Best bet</span>' : ""}${feeTag(cp)}${meta}</span>
     </button>
     <span class="row-count st-${r.st}${stale ? " stale" : ""}" aria-hidden="true"><b>${w.big}</b><small>${w.small}</small></span>
     <a class="go${r.st === "full" ? " quiet" : ""}" href="${navUrl(cp)}" target="_blank" rel="noopener" aria-label="Go: driving directions to ${esc(cp.address)} (opens Google Maps)">${NAV_ICON}<span>Go</span></a>`;

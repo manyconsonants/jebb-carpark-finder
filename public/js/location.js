@@ -1,6 +1,5 @@
 // "Where am I": device location, tapping the map, and recent places.
-import { $, state, insideGrc, nearestCarparkDist, reduceMotion, focusTitle } from "./state.js";
-import { fmtDist } from "./lib/format.js";
+import { $, state, reduceMotion, focusTitle } from "./state.js";
 import { toast, dismissUndo, setNote } from "./ui.js";
 import { map, drawCarparks, refreshPopup, popupIsOpen, POPUP_OPTS } from "./map.js";
 import { renderList, closeDetail, announce, rankedFromYou } from "./list.js";
@@ -19,7 +18,6 @@ export function clearYou() {
   state.you = null;
   state.currentQuery = "";
   state.showFull = false;
-  setNote("outside", null);
   setNote("locate", null);
   if (youMarker) { youMarker.remove(); youMarker = null; }
   document.body.classList.remove("has-location");
@@ -56,14 +54,6 @@ export function setYou(lat, lng, label, { fit = true } = {}) {
   renderList();
   $("panel").scrollTop = 0; // results start at the top, with Best bet in view
   drawCarparks();
-
-  // Say so when the location is outside the GRC, instead of silently listing far carparks.
-  if (!insideGrc(lat, lng)) {
-    const who = label === "your location" ? "You're" : `${label.charAt(0).toUpperCase()}${label.slice(1)} is`;
-    setNote("outside", `${who} outside Jurong East–Bukit Batok GRC. The closest GRC carpark is ${fmtDist(nearestCarparkDist({ lat, lng }))} away.`);
-  } else {
-    setNote("outside", null);
-  }
   announce();
   map.invalidateSize(); // the phone layout resizes the map once a location is set
   if (fit) {
@@ -141,19 +131,12 @@ let tapDismissedPopup = false;
 map.on("preclick", () => { tapDismissedPopup = popupIsOpen(); });
 map.on("click", (e) => {
   if (tapDismissedPopup) return;
-  const outside = !insideGrc(e.latlng.lat, e.latlng.lng);
   const box = document.createElement("div");
   box.className = "pin-prompt";
-  if (outside) {
-    const p = document.createElement("p");
-    p.className = "pin-warn";
-    p.textContent = "This spot is outside the GRC.";
-    box.appendChild(p);
-  }
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "pin-btn";
-  btn.textContent = outside ? "Set my location here anyway" : "Set my location here";
+  btn.textContent = "Set my location here";
   btn.addEventListener("click", () => {
     map.closePopup();
     moveTo(e.latlng.lat, e.latlng.lng, "the pinned spot", { undoable: true, fit: false });
@@ -165,7 +148,7 @@ map.on("click", (e) => {
 });
 
 // ---------- Recent places ----------
-// Only places inside the GRC are worth keeping; at most four, newest first.
+// At most four, newest first.
 function loadRecent() {
   try { return JSON.parse(localStorage.getItem(RECENT_KEY)) || []; } catch { return []; }
 }
@@ -174,7 +157,6 @@ function storeRecent(list) {
   renderRecent();
 }
 export function saveRecent(p) {
-  if (!insideGrc(p.lat, p.lng)) return;
   storeRecent([p, ...loadRecent().filter((r) => r.label !== p.label)]);
 }
 const X_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M18.3 5.7 16.9 4.3 12 9.2 7.1 4.3 5.7 5.7 10.6 12l-4.9 4.9 1.4 1.4 4.9-4.9 4.9 4.9 1.4-1.4-4.9-4.9z"/></svg>';

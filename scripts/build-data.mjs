@@ -2,8 +2,9 @@
 //
 // 1. Downloads the GE2025 electoral boundary GeoJSON from data.gov.sg and keeps
 //    the Jurong East-Bukit Batok GRC feature.
-// 2. Downloads the full HDB Carpark Information dataset, converts SVY21 x/y to
-//    WGS84 lat/lng, and keeps carparks that fall inside the GRC.
+// 2. Downloads the full HDB Carpark Information dataset (island-wide), converts
+//    SVY21 x/y to WGS84 lat/lng, and marks carparks inside the GRC with
+//    `grl: true` (free for Grassroots Leaders). The rest are paid.
 //
 // Run with: npm run build-data   (re-run if boundaries or carparks change)
 
@@ -74,19 +75,19 @@ const carparks = all
       lat: +lat.toFixed(6),
       lng: +lng.toFixed(6),
       type: titleCase(r.car_park_type),
-      system: titleCase(r.type_of_parking_system),
-      shortTerm: r.short_term_parking,
-      free: r.free_parking,
-      night: r.night_parking,
       gantry: Number(r.gantry_height) || null,
     };
   })
-  .filter((c) => Number.isFinite(c.lat) && inGeometry([c.lng, c.lat], grc.geometry))
+  .filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng))
+  .map((c) => ({ ...c, grl: inGeometry([c.lng, c.lat], grc.geometry) }))
   .sort((a, b) => a.id.localeCompare(b.id));
 
-console.log(`Inside ${GRC_NAME}: ${carparks.length}`);
-// Guard against a bad download wiping the deployed data (currently ~117).
-if (carparks.length < 50) throw new Error(`Only ${carparks.length} carparks found; not overwriting data files`);
+const grlCount = carparks.filter((c) => c.grl).length;
+console.log(`Carparks: ${carparks.length}, free for GRLs (inside ${GRC_NAME}): ${grlCount}`);
+// Guard against a bad download wiping the deployed data (currently ~2,200 / ~117).
+if (carparks.length < 1500 || grlCount < 50) {
+  throw new Error(`Only ${carparks.length} carparks (${grlCount} in the GRC) found; not overwriting data files`);
+}
 
 // Leave the files alone when nothing changed, so generatedAt means "last
 // changed" and the monthly refresh only commits real changes.
@@ -99,7 +100,10 @@ if (JSON.stringify(previous?.carparks) === JSON.stringify(carparks) && previousG
   await mkdir(OUT_DIR, { recursive: true });
   await writeFile(
     new URL("carparks.json", OUT_DIR),
-    JSON.stringify({ grc: GRC_NAME, generatedAt: new Date().toISOString(), carparks }, null, 1)
+    // One carpark per line: compact, but diffs stay readable.
+    `{"freeZone":${JSON.stringify(GRC_NAME)},"generatedAt":${JSON.stringify(new Date().toISOString())},"carparks":[\n` +
+      carparks.map((c) => JSON.stringify(c)).join(",\n") +
+      "\n]}\n"
   );
   await writeFile(new URL("grc.geojson", OUT_DIR), grcJson);
   console.log("Wrote public/data/carparks.json and public/data/grc.geojson");

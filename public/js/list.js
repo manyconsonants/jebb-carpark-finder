@@ -3,8 +3,7 @@ import { $, state, info, spokenStatus, reduceMotion, usingKeyboard, focusTitle }
 import { haversine } from "./lib/geo.js";
 import { spokenDist } from "./lib/format.js";
 import { nearestRows } from "./lib/carparks.js";
-import { getNote } from "./ui.js";
-import { popupHtml, rowHtml } from "./templates.js";
+import { popupHtml, rowHtml, feeWords } from "./templates.js";
 import { map, drawCarparks, drawPinStates, frameCarpark, openCarpark, saveView } from "./map.js";
 
 export function setActive(id) {
@@ -24,20 +23,28 @@ export function rankedFromYou() {
     .sort((x, y) => x.d - y.d);
 }
 
+// "Show all" lists every carpark within this distance (there are ~2,200
+// island-wide, far too many for one list).
+const ALL_WITHIN_M = 2000;
+const grlCarparks = () => state.carparks.filter((cp) => cp.grl);
+
 function computeRows() {
-  const { you, showAll, showFull, carparks } = state;
+  const { you, showAll, showFull } = state;
   if (!you) {
+    // No location: "Show all" lists the GRL-free carparks, A to Z.
     if (!showAll) return { rows: [], hiddenFull: 0, best: null, nearIds: [] };
-    const rows = carparks.map((cp) => ({ cp, d: null, ...info(cp) }))
+    const rows = grlCarparks().map((cp) => ({ cp, d: null, ...info(cp) }))
       .sort((x, y) => x.cp.address.localeCompare(y.cp.address, "en", { numeric: true }));
     return { rows, hiddenFull: 0, best: null, nearIds: [] };
   }
-  return nearestRows(rankedFromYou(), { showFull, showAll });
+  const out = nearestRows(rankedFromYou(), { showFull, showAll });
+  if (showAll) out.rows = out.rows.filter((r) => r.d <= ALL_WITHIN_M || r.cp.id === out.best);
+  return out;
 }
 
 function rowLabel(r, isBest) {
   const { cp, d } = r;
-  return `${cp.address}${isBest ? ", best bet" : ""}, ${spokenStatus(cp)}${d != null ? `, ${spokenDist(d)} away` : ""}. Show details`;
+  return `${cp.address}${isBest ? ", best bet" : ""}${feeWords(cp)}, ${spokenStatus(cp)}${d != null ? `, ${spokenDist(d)} away` : ""}. Show details`;
 }
 
 export function renderList() {
@@ -62,7 +69,7 @@ export function renderList() {
   $("list-foot").hidden = !you || !!detailId;
   $("clear").hidden = !inList;
   $("list-title").textContent = state.showAll
-    ? you ? `All carparks, nearest to ${you.label}` : "All carparks in the GRC"
+    ? you ? `All carparks within 2 km of ${you.label}` : "Free carparks"
     : you ? `Nearest to ${you.label}` : "Find a carpark";
 
   list.innerHTML = "";
@@ -93,7 +100,8 @@ export function renderList() {
     toggle(state.showFull ? "Hide full carparks" : `Show ${hiddenFull} full ${hiddenFull === 1 ? "carpark" : "carparks"} nearby`, () => { state.showFull = !state.showFull; });
   }
   if (inList) {
-    toggle(state.showAll ? (you ? "Show nearest only" : "Back") : `Show all ${state.carparks.length} carparks`, () => { state.showAll = !state.showAll; });
+    const allLabel = you ? "Show all carparks within 2 km" : `Show all ${grlCarparks().length} free carparks`;
+    toggle(state.showAll ? (you ? "Show nearest only" : "Back") : allLabel, () => { state.showAll = !state.showAll; });
   }
 }
 
@@ -101,10 +109,9 @@ export function announce() {
   const { you, bestId } = state;
   if (!you) return;
   const best = bestId && state.byId.get(bestId);
-  const outside = getNote("outside");
-  $("summary").textContent = (outside ? outside + " " : "") + (best
-    ? `Nearest to ${you.label}: best bet is ${best.address}, ${spokenDist(haversine(you, best))} away, ${spokenStatus(best)}.`
-    : `Nearest to ${you.label}: no carpark nearby has a fresh live count. Check the list.`);
+  $("summary").textContent = best
+    ? `Nearest to ${you.label}: best bet is ${best.address}${feeWords(best)}, ${spokenDist(haversine(you, best))} away, ${spokenStatus(best)}.`
+    : `Nearest to ${you.label}: no carpark nearby has a fresh live count. Check the list.`;
 }
 
 // ---------- Phone detail view ----------

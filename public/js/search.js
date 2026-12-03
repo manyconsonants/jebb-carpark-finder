@@ -1,10 +1,10 @@
 // Address search.
 // Suggestions while typing: Photon (OSM geocoder built for autocomplete),
-// biased to Singapore and towards the GRC. Nominatim is a fallback on submit
-// only (its usage policy forbids autocomplete).
-import { $, state, insideGrc, nearestCarparkDist, focusTitle } from "./state.js";
+// limited to Singapore and biased towards the GRC. Nominatim is a fallback on
+// submit only (its usage policy forbids autocomplete).
+import { $, state, focusTitle } from "./state.js";
 import { haversine } from "./lib/geo.js";
-import { esc, fmtDist } from "./lib/format.js";
+import { esc } from "./lib/format.js";
 import { setNote } from "./ui.js";
 import { moveTo, saveRecent } from "./location.js";
 
@@ -57,16 +57,6 @@ async function suggest(q, signal) {
       kept.push({ name, lat: s.lat, lng: s.lng });
       return true;
     });
-  // Places inside the GRC first; the rest say they're outside and how far.
-  if (state.grcGeom && state.carparks.length) {
-    list = list.map((s, i) => {
-      const inside = insideGrc(s.lat, s.lng);
-      const away = inside ? 0 : nearestCarparkDist(s);
-      return { ...s, inside, away, i };
-    });
-    list.sort((x, y) => (x.inside === y.inside ? (x.inside ? x.i - y.i : x.away - y.away) : x.inside ? -1 : 1));
-    list.forEach((s) => { if (!s.inside) s.outsideNote = `Outside GRC · ${fmtDist(s.away)} to nearest carpark`; });
-  }
   list = list.slice(0, 6);
   // Names that still repeat get a short tell-apart in the dropdown (the chosen
   // place keeps its plain name in the heading).
@@ -122,10 +112,8 @@ function renderSuggestions(q) {
     const li = document.createElement("li");
     li.id = `sugg-${i}`;
     li.setAttribute("role", "option");
-    if (s.outsideNote) li.classList.add("is-outside");
     li.innerHTML = `<span class="s-label">${marked(s.label)}${s.tell ? ` <span class="s-tell">(${esc(s.tell)})</span>` : ""}</span>` +
-      (s.detail ? `<span class="s-detail">${esc(s.detail)}</span>` : "") +
-      (s.outsideNote ? `<span class="s-outside">${esc(s.outsideNote)}</span>` : "");
+      (s.detail ? `<span class="s-detail">${esc(s.detail)}</span>` : "");
     // mousedown (not click) so it fires before the input loses focus
     li.addEventListener("mousedown", (e) => { e.preventDefault(); choose(s); });
     li.addEventListener("mousemove", () => { if (active !== i) highlight(i); });
@@ -134,9 +122,8 @@ function renderSuggestions(q) {
   results.hidden = suggestions.length === 0;
   input.setAttribute("aria-expanded", String(!results.hidden));
   active = -1;
-  const inside = suggestions.filter((s) => !s.outsideNote).length;
   const n = suggestions.length;
-  setSearchStatus(`${n} ${n === 1 ? "suggestion" : "suggestions"}${inside < n ? `, ${inside} inside the GRC` : ""}. Use the arrow keys to choose.`);
+  setSearchStatus(`${n} ${n === 1 ? "suggestion" : "suggestions"}. Use the arrow keys to choose.`);
 }
 
 // Announce search progress to screen readers (the dropdown lines aren't).

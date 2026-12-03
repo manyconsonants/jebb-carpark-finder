@@ -2,7 +2,7 @@
   "name": "jebb-carpark-finder",
   "version": "1.0.0",
   "private": true,
-  "description": "Find the nearest HDB carparks in Jurong East-Bukit Batok GRC with live availability",
+  "description": "Find the nearest HDB carparks in Singapore with live availability, marking the ones in Jurong East-Bukit Batok GRC where parking is free",
   "type": "module",
   "scripts": {
     "build-data": "node scripts/build-data.mjs",

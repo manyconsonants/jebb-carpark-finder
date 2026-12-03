@@ -6,7 +6,7 @@ import { setActive, showDetail, renderDetail, closeDetail } from "./list.js";
 
 export const map = L.map("map", {
   zoomControl: false,
-  minZoom: 11,
+  minZoom: 12,
   maxZoom: 19,
   zoomAnimation: !reduceMotion,
   fadeAnimation: !reduceMotion,
@@ -19,7 +19,7 @@ L.control.zoom({ position: "bottomright" }).addTo(map);
 const tileUrl = () =>
   `https://www.onemap.gov.sg/maps/tiles/${darkQuery.matches ? "Night" : "Default"}/{z}/{x}/{y}.png`;
 const tiles = L.tileLayer(tileUrl(), {
-  minZoom: 11,
+  minZoom: 12,
   maxZoom: 19,
   detectRetina: true,
   attribution:
@@ -156,12 +156,17 @@ export function openCarpark(cp, { fromList = false } = {}) {
 // ---------- Markers ----------
 // Each pin is a small pill showing the free-lot count, so status is readable
 // without colour. Markers are mouse/touch only; the list is the keyboard path.
+// There are ~2,200 carparks island-wide, so only those on or near the screen
+// get a marker; markers are created and removed as the map moves.
 const markers = new Map(); // id -> L.Marker
+// Below this zoom only listed, open and GRL-free carparks get a marker, so a
+// wide view never paints thousands of pins.
+const ALL_PINS_ZOOM = 14;
 
 function pinClass(cp) {
   const { st, stale } = info(cp);
   const { nearIds, bestId, activeId } = state;
-  return `pin st-${st}${stale ? " stale" : ""}${nearIds.has(cp.id) ? " near" : ""}${bestId === cp.id ? " best" : ""}${activeId === cp.id ? " selected" : ""}`;
+  return `pin st-${st}${stale ? " stale" : ""}${cp.grl ? " grl" : ""}${nearIds.has(cp.id) ? " near" : ""}${bestId === cp.id ? " best" : ""}${activeId === cp.id ? " selected" : ""}`;
 }
 function pinText(cp) {
   const { a, st } = info(cp);
@@ -172,22 +177,41 @@ function pinText(cp) {
 // Keep the open carpark, the best bet and listed carparks on top.
 const zFor = (id) => (state.activeId === id ? 1000 : state.bestId === id ? 900 : state.nearIds.has(id) ? 500 : 0);
 
-export function drawCarparks() {
-  for (const cp of state.carparks) {
-    let m = markers.get(cp.id);
-    if (!m) {
-      m = L.marker([cp.lat, cp.lng], {
-        icon: L.divIcon({ className: "pin-wrap", html: '<span class="pin"></span>', iconSize: [0, 0], tooltipAnchor: [0, -14] }),
-        keyboard: false,
-        riseOnHover: true,
-      }).addTo(map);
-      m.on("click", () => openCarpark(cp));
-      if (canHover) {
-        // Hover previews; tooltips are a separate layer, so they never close a popup.
-        m.bindTooltip(() => tooltipHtml(cp), { direction: "top", opacity: 1, className: "cp-tip" });
-      }
-      markers.set(cp.id, m);
-    }
+// Carparks that should have a marker right now.
+function visibleCarparks() {
+  const bounds = map.getBounds().pad(0.2);
+  const wide = map.getZoom() < ALL_PINS_ZOOM;
+  return state.carparks.filter((cp) => {
+    if (cp.id === state.activeId || cp.id === state.bestId || state.nearIds.has(cp.id)) return true;
+    if (wide && !cp.grl) return false;
+    return bounds.contains([cp.lat, cp.lng]);
+  });
+}
+
+function makeMarker(cp) {
+  const m = L.marker([cp.lat, cp.lng], {
+    icon: L.divIcon({ className: "pin-wrap", html: '<span class="pin"></span>', iconSize: [0, 0], tooltipAnchor: [0, -14] }),
+    keyboard: false,
+    riseOnHover: true,
+  }).addTo(map);
+  m.on("click", () => openCarpark(cp));
+  if (canHover) {
+    // Hover previews; tooltips are a separate layer, so they never close a popup.
+    m.bindTooltip(() => tooltipHtml(cp), { direction: "top", opacity: 1, className: "cp-tip" });
+  }
+  markers.set(cp.id, m);
+  return m;
+}
+
+// Add markers that came into view, drop ones that left, refresh the rest.
+function syncMarkers() {
+  const show = visibleCarparks();
+  const ids = new Set(show.map((cp) => cp.id));
+  markers.forEach((m, id) => {
+    if (!ids.has(id)) { m.remove(); markers.delete(id); }
+  });
+  for (const cp of show) {
+    const m = markers.get(cp.id) || makeMarker(cp);
     const pin = m.getElement()?.firstElementChild;
     if (pin) {
       pin.className = pinClass(cp);
@@ -196,10 +220,17 @@ export function drawCarparks() {
     m.setZIndexOffset(zFor(cp.id));
     if (m.getTooltip()?.isOpen()) m.getTooltip().update();
   }
-  refreshPopup();
-  renderDetail();
   declutter();
 }
+
+export function drawCarparks() {
+  if (!state.carparks.length) return;
+  syncMarkers();
+  refreshPopup();
+  renderDetail();
+}
+// syncMarkers ends with declutter, so moving the map needs nothing else.
+map.on("moveend", () => { if (state.carparks.length) syncMarkers(); });
 
 // Cheap pin refresh for selection changes.
 export function drawPinStates() {
@@ -214,7 +245,7 @@ export function drawPinStates() {
 // Zoomed out, only listed carparks keep numbers, and where those overlap the
 // most useful one stays a pill while the others tuck into dots.
 export function declutter() {
-  if (!state.carparks.length) return;
+  if (!markers.size) return;
   if (map.getZoom() >= 15) {
     markers.forEach((m) => m.getElement()?.firstElementChild?.classList.remove("tucked"));
     return;
@@ -228,7 +259,8 @@ export function declutter() {
     return lots;
   };
   const placed = [];
-  for (const cp of [...state.carparks].sort((x, y) => rank(y) - rank(x))) {
+  const shown = [...markers.keys()].map((id) => state.byId.get(id)).filter(Boolean);
+  for (const cp of shown.sort((x, y) => rank(y) - rank(x))) {
     const pin = markers.get(cp.id)?.getElement()?.firstElementChild;
     if (!pin) continue;
     const keep = rank(cp) >= 1e6; // the open carpark and the best bet always stay pills
@@ -241,28 +273,21 @@ export function declutter() {
     if (!tuck) placed.push(p);
   }
 }
-map.on("zoomend moveend", declutter);
 
-// ---------- GRC boundary ----------
+// ---------- GRC boundary (the free zone) ----------
+// HDB carparks inside the GRC are free for GRLs, so the GRC gets a dashed
+// edge and a light tint; outside it is ordinary (paid) map.
 let boundary = null;
-let outsideMask = null;
-const boundaryStyle = () => ({ color: css("--boundary"), weight: 3.5, opacity: 0.95, dashArray: "8 6", fill: false });
-// Shade everything outside the GRC so "inside" is obvious at a glance.
-const maskStyle = () => ({ stroke: false, fillColor: css("--mask"), fillOpacity: Number(css("--mask-opacity")) || 0.2 });
+const boundaryStyle = () => ({
+  color: css("--boundary"), weight: 3.5, opacity: 0.95, dashArray: "8 6",
+  fill: true, fillColor: css("--boundary"), fillOpacity: Number(css("--zone-opacity")) || 0.06,
+});
 darkQuery.addEventListener("change", () => {
   tiles.setUrl(tileUrl());
   boundary?.setStyle(boundaryStyle());
-  outsideMask?.setStyle(maskStyle());
 });
 
 export function showGrc(grc) {
-  const geom = grc.features?.[0]?.geometry;
-  if (geom) {
-    const toLatLng = (ring) => ring.map(([lng, lat]) => [lat, lng]);
-    const polys = geom.type === "Polygon" ? [geom.coordinates] : geom.coordinates;
-    const world = [[-1, 101], [-1, 107], [4, 107], [4, 101]]; // well past the map's max bounds
-    outsideMask = L.polygon([world, ...polys.map((p) => toLatLng(p[0]))], { ...maskStyle(), interactive: false }).addTo(map);
-  }
   boundary = L.geoJSON(grc, { style: boundaryStyle(), interactive: false }).addTo(map);
 }
 

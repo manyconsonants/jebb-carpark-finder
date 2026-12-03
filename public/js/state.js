@@ -1,6 +1,5 @@
 // Shared app state and small DOM helpers. Every other app module imports this;
 // it imports only the pure lib modules, so it never takes part in a cycle.
-import { inGeometry, nearestDist } from "./lib/geo.js";
 import { lotStatus, spokenStatusText } from "./lib/carparks.js";
 
 export const $ = (id) => document.getElementById(id);
@@ -17,7 +16,6 @@ export const state = {
   availability: new Map(), // id -> { lots: {C:{avail,total}}, updated }
   liveLoaded: false, // first live fetch has finished (success or failure)
   lastFetched: null,
-  grcGeom: null,
   you: null, // { lat, lng, label }
   currentQuery: "", // the search text that produced the current location
   lastNoMatch: false, // the last search found nothing (search box shows the failed text)
@@ -37,12 +35,6 @@ export function info(cp) {
 }
 export const spokenStatus = (cp) => spokenStatusText(info(cp));
 
-export function insideGrc(lat, lng) {
-  const g = state.grcGeom;
-  if (!g || (g.type !== "Polygon" && g.type !== "MultiPolygon")) return true;
-  return inGeometry([lng, lat], g);
-}
-export const nearestCarparkDist = (pt) => nearestDist(pt, state.carparks);
 
 // Keyboard vs pointer: move focus to headings only for keyboard users, so
 // taps don't leave a focus ring on the results heading.

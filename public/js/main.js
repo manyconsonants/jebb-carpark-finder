@@ -1,8 +1,9 @@
-/* Carpark Finder — Jurong East-Bukit Batok GRC
+/* HDB Carpark Finder
  *
  * Who it's for: Grassroots Leaders, who park free at every HDB carpark in the
- * GRC (any time, season lots included). The job: nearest carpark with space,
- * then one tap to drive there.
+ * GRC (any time, season lots included). The app covers every HDB carpark in
+ * Singapore and marks each as free for GRLs (inside the GRC) or paid. The job:
+ * nearest carpark with space, then one tap to drive there.
  *
  * Modules (all under js/):
  *   lib/       pure logic shared with Node (geo, formatting, carpark status) — unit-tested
@@ -15,8 +16,8 @@
  *   live.js    live lot counts from data.gov.sg
  *
  * Static data (built by scripts/build-data.mjs):
- *   data/carparks.json  HDB carparks inside the GRC, with lat/lng
- *   data/grc.geojson    GRC boundary (GE2025)
+ *   data/carparks.json  every HDB carpark, with lat/lng and `grl` (inside the GRC)
+ *   data/grc.geojson    GRC boundary (GE2025): the free zone
  */
 import { state, phoneQuery, isPhone } from "./state.js";
 import { toast } from "./ui.js";
@@ -48,7 +49,6 @@ async function init() {
   ]);
   state.carparks = cpData.carparks;
   state.byId = new Map(state.carparks.map((c) => [c.id, c]));
-  state.grcGeom = grc.features?.[0]?.geometry ?? null;
   showGrc(grc);
 
   renderList();
