@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="color-scheme" content="light dark" />
-  <title>JEBB Carpark Finder</title>
+  <title>JE-BB Carpark Finder</title>
   <meta name="description" content="Nearest HDB carparks in Jurong East-Bukit Batok GRC with live lot availability." />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
   <link rel="stylesheet" href="style.css" />
@@ -14,11 +14,7 @@
 
   <header class="topbar">
     <div class="brand">
-      <h1>Carpark Finder</h1>
-      <p class="sub">
-        <span class="sub-long">Free for Grassroots Leaders at every HDB carpark in Jurong East–Bukit Batok GRC. Any time, season lots included.</span>
-        <span class="sub-short">Free GL parking · every HDB carpark in JE–BB GRC</span>
-      </p>
+      <h1>JE-BB Carpark Finder</h1>
     </div>
     <form id="search" class="search" role="search" autocomplete="off">
       <label for="q" class="sr-only">Address, place or postal code</label>
@@ -30,16 +26,16 @@
         <span class="locate-label">Near me</span>
       </button>
       <ul id="results" class="results" role="listbox" aria-label="Suggestions" hidden></ul>
+      <p id="search-status" class="sr-only" aria-live="polite"></p>
     </form>
   </header>
 
   <main class="layout">
     <div id="map" role="region" aria-label="Map of carparks"></div>
-    <aside class="panel">
+    <aside id="panel" class="panel">
       <div class="panel-head">
         <h2 id="list-title" tabindex="-1">Find a carpark</h2>
         <div class="panel-tools">
-          <span id="updated" class="muted"></span>
           <button type="button" id="clear" class="link-btn" hidden>Clear</button>
         </div>
       </div>
@@ -52,19 +48,26 @@
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm9 3h-2.07A7 7 0 0 0 13 5.07V3h-2v2.07A7 7 0 0 0 5.07 11H3v2h2.07A7 7 0 0 0 11 18.93V21h2v-2.07A7 7 0 0 0 18.93 13H21v-2Zm-9 6a5 5 0 1 1 0-10 5 5 0 0 1 0 10Z"/></svg>
           <span>Find carparks near me</span>
         </button>
-        <p class="muted">Or search an address above, or tap the map.</p>
         <div id="recent" class="recent" hidden>
           <h3>Recent places</h3>
           <ul id="recent-list"></ul>
         </div>
-        <button type="button" id="browse" class="link-btn">Browse all carparks</button>
+        <p class="muted">Or search an address above, or tap the map.</p>
+      </section>
+
+      <section id="detail" class="detail" hidden aria-label="Carpark details">
+        <button type="button" id="detail-back" class="link-btn back">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg>
+          Back to list
+        </button>
+        <div id="detail-body"></div>
       </section>
 
       <ol id="list" class="list" hidden></ol>
       <div id="list-more" class="list-more"></div>
-      <p id="list-foot" class="muted list-foot" hidden>Distances are in a straight line, not by road.</p>
+      <p id="list-foot" class="muted list-foot" hidden>Distances are approximate, in a straight line. <b>Best bet</b> is the nearest carpark with plenty of free lots and a recent reading.</p>
 
-      <div class="legend" aria-label="Map key">
+      <div id="legend" class="legend" aria-label="Map key">
         <span><i class="pin st-ok" aria-hidden="true">42</i>Free lots</span>
         <span><i class="pin st-low" aria-hidden="true">3</i>Few left</span>
         <span><i class="pin st-full" aria-hidden="true">0</i>Full</span>
