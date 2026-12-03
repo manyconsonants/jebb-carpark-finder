@@ -3,49 +3,81 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
   <title>JEBB Carpark Finder</title>
   <meta name="description" content="Nearest HDB carparks in Jurong East-Bukit Batok GRC with live lot availability." />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <a class="skip" href="#list-title">Skip to carpark list</a>
+
   <header class="topbar">
     <div class="brand">
       <h1>Carpark Finder</h1>
-      <span class="sub">Jurong East–Bukit Batok GRC · live HDB lots</span>
+      <p class="sub">
+        <span class="sub-long">Free for Grassroots Leaders at every HDB carpark in Jurong East–Bukit Batok GRC. Any time, season lots included.</span>
+        <span class="sub-short">Free GL parking · every HDB carpark in JE–BB GRC</span>
+      </p>
     </div>
-    <form id="search" class="search" autocomplete="off">
-      <input id="q" type="search" placeholder="Address, place or 6-digit postal code" aria-label="Address or postal code"
+    <form id="search" class="search" role="search" autocomplete="off">
+      <label for="q" class="sr-only">Address, place or postal code</label>
+      <input id="q" type="search" placeholder="Address or postal code"
         role="combobox" aria-autocomplete="list" aria-controls="results" aria-expanded="false" enterkeyhint="search" />
-      <button type="submit" class="btn">Search</button>
-      <button type="button" id="locate" class="btn primary" title="Use my current location">
-        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm9 3h-2.07A7 7 0 0 0 13 5.07V3h-2v2.07A7 7 0 0 0 5.07 11H3v2h2.07A7 7 0 0 0 11 18.93V21h2v-2.07A7 7 0 0 0 18.93 13H21v-2Zm-9 6a5 5 0 1 1 0-10 5 5 0 0 1 0 10Z"/></svg>
-        <span>My location</span>
+      <button type="submit" class="btn search-btn">Search</button>
+      <button type="button" id="locate" class="btn primary">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm9 3h-2.07A7 7 0 0 0 13 5.07V3h-2v2.07A7 7 0 0 0 5.07 11H3v2h2.07A7 7 0 0 0 11 18.93V21h2v-2.07A7 7 0 0 0 18.93 13H21v-2Zm-9 6a5 5 0 1 1 0-10 5 5 0 0 1 0 10Z"/></svg>
+        <span class="locate-label">Near me</span>
       </button>
       <ul id="results" class="results" role="listbox" aria-label="Suggestions" hidden></ul>
     </form>
   </header>
 
   <main class="layout">
-    <div id="map" aria-label="Map of carparks"></div>
+    <div id="map" role="region" aria-label="Map of carparks"></div>
     <aside class="panel">
       <div class="panel-head">
-        <h2 id="list-title">Nearest carparks</h2>
-        <span id="updated" class="muted"></span>
+        <h2 id="list-title" tabindex="-1">Find a carpark</h2>
+        <div class="panel-tools">
+          <span id="updated" class="muted"></span>
+          <button type="button" id="clear" class="link-btn" hidden>Clear</button>
+        </div>
       </div>
-      <p id="hint" class="hint">Use <b>My location</b>, search an address, or tap the map to set where you are.</p>
-      <ol id="list" class="list"></ol>
-      <div class="legend">
-        <span><i class="dot ok"></i>Plenty</span>
-        <span><i class="dot low"></i>Few left</span>
-        <span><i class="dot full"></i>Full</span>
-        <span><i class="dot na"></i>No live data</span>
-        <span><i class="dot ok" style="opacity:.35"></i>Faded = reading over 1 h old</span>
+      <p id="summary" class="sr-only" aria-live="polite"></p>
+      <div id="notes" class="notes" aria-live="polite"></div>
+
+      <section id="start" class="start">
+        <p class="start-lead">See the nearest carparks with space, then tap <b>Go</b> to drive there.</p>
+        <button type="button" id="start-locate" class="btn primary big">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm9 3h-2.07A7 7 0 0 0 13 5.07V3h-2v2.07A7 7 0 0 0 5.07 11H3v2h2.07A7 7 0 0 0 11 18.93V21h2v-2.07A7 7 0 0 0 18.93 13H21v-2Zm-9 6a5 5 0 1 1 0-10 5 5 0 0 1 0 10Z"/></svg>
+          <span>Find carparks near me</span>
+        </button>
+        <p class="muted">Or search an address above, or tap the map.</p>
+        <div id="recent" class="recent" hidden>
+          <h3>Recent places</h3>
+          <ul id="recent-list"></ul>
+        </div>
+        <button type="button" id="browse" class="link-btn">Browse all carparks</button>
+      </section>
+
+      <ol id="list" class="list" hidden></ol>
+      <div id="list-more" class="list-more"></div>
+      <p id="list-foot" class="muted list-foot" hidden>Distances are in a straight line, not by road.</p>
+
+      <div class="legend" aria-label="Map key">
+        <span><i class="pin st-ok" aria-hidden="true">42</i>Free lots</span>
+        <span><i class="pin st-low" aria-hidden="true">3</i>Few left</span>
+        <span><i class="pin st-full" aria-hidden="true">0</i>Full</span>
+        <span><i class="pin st-na" aria-hidden="true">–</i>No live count</span>
+        <span><i class="pin st-ok stale" aria-hidden="true">42</i>Reading over 1 h old</span>
       </div>
     </aside>
   </main>
 
-  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="toast" class="toast" role="status" hidden>
+    <span id="toast-msg"></span>
+    <button type="button" id="toast-action" class="toast-action" hidden></button>
+  </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <script src="app.js"></script>
