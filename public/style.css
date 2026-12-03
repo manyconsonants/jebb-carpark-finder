@@ -111,7 +111,18 @@ p { margin: 0; }
   z-index: 2; /* above the map, so the suggestions dropdown is never covered */
 }
 .brand { min-width: 0; flex: 1 1 280px; max-width: 46ch; }
-.brand h1 { font-size: 22px; line-height: 1.2; margin: 0; letter-spacing: -0.01em; }
+/* The logo is the header; the name sits beside it as a quieter subtitle. */
+.brand h1 { margin: 0; display: flex; align-items: center; gap: 12px; }
+/* Logo PNG has a transparent background and colours chosen to read on both themes. */
+.brand .logo { height: 44px; width: auto; flex: none; }
+.brand h1 span {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--muted);
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
 
 .search { position: relative; display: flex; gap: 8px; flex: 1 1 420px; max-width: 640px; }
 .search input {
